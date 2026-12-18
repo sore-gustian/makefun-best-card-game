@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Velvet Trick — a card duel with Madame Vesper</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body { height: 100%; overflow: hidden; background: #12081c; }
+  body {
+    font-family: Georgia, 'Times New Roman', serif; color: #f3e5c3;
+    background:
+      radial-gradient(1100px 620px at 50% 38%, rgba(255,190,90,.20), transparent 62%),
+      radial-gradient(900px 700px at 12% 90%, rgba(90,30,140,.35), transparent 60%),
+      radial-gradient(900px 700px at 88% 8%, rgba(20,90,110,.30), transparent 60%),
+      linear-gradient(160deg, #1d0b2e 0%, #12081c 55%, #0a0512 100%);
+  }
+  #stage { position: relative; width: 100vw; height: 100vh; min-width: 960px; min-height: 600px; }
+  #fx { position: absolute; inset: 0; pointer-events: none; z-index: 40; }
+
+  /* ---------- the velvet table ---------- */
+  #table {
+    position: absolute; left: 50%; top: 52%; width: 880px; height: 520px;
+    transform: translate(-50%, -50%);
+    border-radius: 50% / 46%;
+    background:
+      radial-gradient(ellipse 62% 58% at 50% 46%, #1e7a55 0%, #14573c 55%, #0b3a28 82%, #072a1d 100%);
+    box-shadow:
+      inset 0 0 0 10px #5a3418, inset 0 0 0 14px #c99a4a, inset 0 0 0 20px #3c2110,
+      inset 0 30px 70px rgba(0,0,0,.55), inset 0 -40px 80px rgba(0,0,0,.5),
+      0 40px 90px rgba(0,0,0,.75);
+  }
+  #table::after {
+    content: ''; position: absolute; inset: 46px 90px; border-radius: 50% / 46%;
+    border: 2px solid rgba(240,210,140,.28);
+    background: radial-gradient(ellipse 55% 50% at 50% 50%, rgba(255,225,160,.10), transparent 70%);
+  }
+  .candle { position: absolute; width: 90px; height: 90px; border-radius: 50%; pointer-events: none; z-index: 2;
+    background: radial-gradient(circle, rgba(255,205,110,.55) 0%, rgba(255,160,60,.22) 38%, transparent 70%);
+    animation: flick 2.6s ease-in-out infinite; }
+  @keyframes flick { 0%,100% { transform: scale(1); opacity:.9 } 45% { transform: scale(1.09); opacity:1 } 70% { transform: scale(.95); opacity:.82 } }
+
+  /* ---------- HUD ---------- */
+  #hud { position: absolute; top: 14px; left: 0; right: 0; z-index: 30;
+    display: flex; justify-content: center; gap: 14px; pointer-events: none; }
+  .plate {
+    background: linear-gradient(180deg, rgba(46,24,66,.92), rgba(28,14,44,.94));
+    border: 1px solid #c99a4a; border-radius: 12px; padding: 7px 18px 8px;
+    box-shadow: 0 6px 18px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,230,170,.35);
+    text-align: center; min-width: 132px;
+  }
+  .plate .who { font-size: 12px; letter-spacing: 3px; text-transform: uppercase; color: #d9b96a; }
+  .plate .score { font-size: 30px; line-height: 1.05; font-weight: bold; color: #fff3d6; }
+  .plate .sub { font-size: 12px; color: #cdbb92; }
+  .plate.turn { border-color: #ffd97a; box-shadow: 0 0 0 2px rgba(255,210,110,.55), 0 6px 18px rgba(0,0,0,.55); }
+  #trumpPlate .score { font-size: 24px; padding-top: 3px; }
+
+  #banner {
+    position: absolute; left: 50%; top: 118px; transform: translateX(-50%); z-index: 31;
+    font-size: 21px; font-style: italic; color: #ffe9b8; text-shadow: 0 2px 10px rgba(0,0,0,.8);
+    background: rgba(24,10,38,.55); padding: 5px 22px; border-radius: 999px; border: 1px solid rgba(201,154,74,.5);
+    white-space: nowrap; pointer-events: none;
+  }
+
+  /* ---------- cards ---------- */
+  .card {
+    position: absolute; width: 104px; height: 148px; border-radius: 11px;
+    background: linear-gradient(165deg, #fffdf4 0%, #f7ecd2 70%, #ecd9ae 100%);
+    border: 1px solid #b08d4f;
+    box-shadow: 0 8px 18px rgba(0,0,0,.55), inset 0 0 0 3px rgba(255,255,255,.7), inset 0 0 0 5px rgba(176,141,79,.35);
+    transition: transform .45s cubic-bezier(.25,.9,.3,1.15), left .45s ease, top .45s ease, box-shadow .2s;
+    z-index: 10;
+  }
+  .card .corner { position: absolute; text-align: center; line-height: 1; font-weight: bold; }
+  .card .corner.tl { left: 7px; top: 6px; }
+  .card .corner.br { right: 7px; bottom: 6px; transform: rotate(180deg); }
+  .card .corner .r { font-size: 21px; display: block; }
+  .card .corner .s { font-size: 16px; display: block; margin-top: 1px; }
+  .card .art { position: absolute; inset: 24px 14px 26px; display: flex; align-items: center; justify-content: center; }
+  .card .name { position: absolute; left: 0; right: 0; bottom: 5px; text-align: center;
+    font-size: 10.5px; letter-spacing: 1.6px; text-transform: uppercase; color: #7a5c26; font-weight: bold; }
+  .card .pts { position: absolute; right: 6px; top: 6px; font-size: 11px; font-weight: bold;
+    background: #3c2110; color: #ffd97a; border-radius: 999px; padding: 2px 7px; }
+  .card.face { background: linear-gradient(165deg, #fdf6df 0%, #f3e2b8 60%, #e6cf96 100%); }
+  .card.trumpCard { box-shadow: 0 8px 18px rgba(0,0,0,.55), 0 0 0 2px #ffd97a, 0 0 18px rgba(255,205,90,.65); }
+  .card.back {
+    background:
+      repeating-linear-gradient(45deg, rgba(255,215,140,.16) 0 6px, transparent 6px 12px),
+      repeating-linear-gradient(-45deg, rgba(255,215,140,.16) 0 6px, transparent 6px 12px),
+      radial-gradient(circle at 50% 42%, #7b2d5e 0%, #4a1740 58%, #2c0d2e 100%);
+    border-color: #c99a4a;
+  }
+  .card.back .seal { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%);
+    width: 54px; height: 54px; border-radius: 50%;
+    background: radial-gradient(circle at 38% 34%, #ffe9a8, #c99a4a 62%, #8a6425);
+    display: flex; align-items: center; justify-content: center; font-size: 27px; color: #4a2c08;
+    box-shadow: 0 3px 8px rgba(0,0,0,.5), inset 0 0 0 3px rgba(255,244,200,.65); }
+  .card.playable { cursor: pointer; }
+  .card.playable:hover { transform: translateY(-20px) rotate(0deg) scale(1.06) !important; z-index: 26 !important;
+    box-shadow: 0 20px 34px rgba(0,0,0,.6), 0 0 0 2px #ffd97a, 0 0 24px rgba(255,205,90,.8); }
+  .card.dim { filter: brightness(.48) saturate(.55); }
+  .card.picked { transform: translateY(-20px) rotate(0deg) scale(1.06) !important; z-index: 26 !important;
+    box-shadow: 0 20px 34px rgba(0,0,0,.6), 0 0 0 3px #7ee2b8, 0 0 26px rgba(110,230,180,.85); }
+  .card.winnerGlow { box-shadow: 0 10px 24px rgba(0,0,0,.6), 0 0 0 3px #ffd97a, 0 0 34px rgba(255,205,90,.95); }
+
+  #deckPile, #trumpCardSlot { position: absolute; z-index: 8; }
+  #deckCount { position: absolute; z-index: 9; font-size: 13px; color: #ffe9b8;
+    background: rgba(24,10,38,.7); border: 1px solid rgba(201,154,74,.6); border-radius: 999px; padding: 2px 10px; }
+
+  .pileLabel { position: absolute; z-index: 9; font-size: 12px; letter-spacing: 2px; text-transform: uppercase;
+    color: rgba(255,233,184,.85); text-shadow: 0 1px 6px rgba(0,0,0,.8); }
+
+  /* ---------- overlays ---------- */
+  .overlay { position: absolute; inset: 0; z-index: 50; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center;
+    background: radial-gradient(ellipse 70% 62% at 50% 46%, rgba(30,12,48,.88), rgba(10,4,18,.96)); }
+  .overlay.hidden { display: none; }
+  .overlay h1 { font-size: 84px; letter-spacing: 6px; color: #ffe9b8; font-variant: small-caps;
+    text-shadow: 0 0 34px rgba(255,190,90,.55), 0 4px 0 #6b4514, 0 8px 26px rgba(0,0,0,.8); }
+  .overlay h2 { font-size: 54px; letter-spacing: 4px; color: #ffe9b8; font-variant: small-caps;
+    text-shadow: 0 0 28px rgba(255,190,90,.5), 0 3px 0 #6b4514, 0 8px 24px rgba(0,0,0,.8); }
+  .overlay .tag { font-size: 20px; font-style: italic; color: #e8d5a8; margin: 10px 0 4px; }
+  .overlay .rules { max-width: 660px; font-size: 16.5px; line-height: 1.55; color: #dcc79c; margin: 14px 0 6px; }
+  .overlay .rules b { color: #ffe9b8; }
+  .fanRow { display: flex; justify-content: center; margin: 18px 0 6px; height: 150px; }
+  .fanRow .card { position: relative; margin: 0 -26px; }
+  .btn {
+    pointer-events: auto; cursor: pointer; margin-top: 22px;
+    font-family: inherit; font-size: 21px; letter-spacing: 2px; font-variant: small-caps; font-weight: bold;
+    color: #2c1804; background: linear-gradient(180deg, #ffe9a8, #d9a94f);
+    border: 1px solid #8a6425; border-radius: 999px; padding: 13px 46px;
+    box-shadow: 0 10px 26px rgba(0,0,0,.6), inset 0 1px 0 #fff8dd;
+  }
+  .btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+  .keys { margin-top: 16px; font-size: 14px; color: #b9a678; }
+  .keys b { color: #ffe9b8; background: rgba(255,233,184,.12); border: 1px solid rgba(201,154,74,.5);
+    border-radius: 5px; padding: 1px 7px; font-family: inherit; }
+
+  #help { position: absolute; left: 16px; bottom: 12px; z-index: 30; font-size: 13.5px; color: rgba(240,220,175,.85);
+    text-shadow: 0 1px 6px rgba(0,0,0,.9); pointer-events: none; line-height: 1.5; }
+  #help b { color: #ffe9b8; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="table"></div>
+  <div class="candle" style="left:6%;top:16%"></div>
+  <div class="candle" style="right:6%;top:14%;animation-delay:.7s"></div>
+  <div class="candle" style="left:9%;bottom:8%;animation-delay:1.3s"></div>
+  <div class="candle" style="right:9%;bottom:10%;animation-delay:.4s"></div>
+
+  <div id="hud">
+    <div class="plate" id="plateVesper"><div class="who">Madame Vesper</div><div class="score" id="scoreVesper">0</div><div class="sub" id="tricksVesper">tricks 0</div></div>
+    <div class="plate" id="trumpPlate"><div class="who">Trump</div><div class="score" id="trumpName">—</div><div class="sub" id="roundInfo">round 1 · first to 150</div></div>
+    <div class="plate" id="plateYou"><div class="who">You</div><div class="score" id="scoreYou">0</div><div class="sub" id="tricksYou">tricks 0</div></div>
+  </div>
+  <div id="banner">The cards are waiting…</div>
+  <div id="cards"></div>
+  <canvas id="fx"></canvas>
+  <div id="help"><b>Click</b> a card or use <b>← →</b> + <b>Enter</b> · follow the led suit if you can<br>
+  Trump beats the led suit · the Fool beats everything · captured points win the match</div>
+
+  <div class="overlay" id="titleScreen">
+    <h1>Velvet Trick</h1>
+    <div class="tag">A candlelit card duel with Madame Vesper, the sharpest hand in the house</div>
+    <div class="fanRow" id="titleFan"></div>
+    <div class="rules">Four suits — <b>Ember, Tide, Thorn and Star</b> — and one wild <b>Fool</b> who beats them all.
+      Follow the led suit if you can; <b>trump</b> (a new suit every round) beats the led suit.
+      Win tricks to capture their points: aces and faces are worth the most.
+      Sweep every trick in a round for a <b>+25 grand slam</b>. First to <b>150</b> takes the house.</div>
+    <button class="btn" id="startBtn">Sit at the table</button>
+    <div class="keys"><b>Click</b> play a card &nbsp; <b>←</b><b>→</b> choose &nbsp; <b>Enter</b> play &nbsp; <b>M</b> mute</div>
+  </div>
+
+  <div class="overlay hidden" id="endScreen">
+    <h2 id="endTitle">The house is yours</h2>
+    <div class="tag" id="endTag"></div>
+    <div class="fanRow" id="endFan"></div>
+    <div class="rules" id="endStats"></div>
+    <button class="btn" id="againBtn">Shuffle and play again</button>
+    <div class="keys"><b>Enter</b> play again</div>
+  </div>
+</div>
+<script>
+'use strict';
+/* Velvet Trick — a trick-taking duel. One file, no network, no library.
+   Suits and faces are drawn as inline SVG so every card carries its own
+   little painting; the table, candles and particles are CSS and canvas. */
+const SUITS = [
+  { id:'ember', name:'Ember', glyph:'\u{1F525}', color:'#c23b22', soft:'#f6c9a8' },
+  { id:'tide',  name:'Tide',  glyph:'\u{1F30A}', color:'#1d5f8a', soft:'#bcdcf2' },
+  { id:'thorn', name:'Thorn', glyph:'\u{1F33F}', color:'#2e7d46', soft:'#c4e6c8' },
+  { id:'star',  name:'Star',  glyph:'\u2605',    color:'#8a5a12', soft:'#f2dfae' },
+];
+const RANKS = ['2','3','4','5','6','7','8','9','10','J','Q','K','A'];
+const FACE_NAME = { J:'Jack', Q:'Queen', K:'King', A:'Ace' };
+const POINTS = { '2':0,'3':0,'4':0,'5':0,'6':0,'7':1,'8':1,'9':1,'10':2,'J':3,'Q':4,'K':5,'A':6 };
+const HAND_SIZE = 7, TARGET = 150, SLAM_BONUS = 25;
+const $ = id => document.getElementById(id);
+const stage = $('stage'), cardsEl = $('cards');
+let W = 1280, H = 800;
+function measure(){ W = stage.clientWidth; H = stage.clientHeight; const c=$('fx'); c.width=W; c.height=H; }
+addEventListener('resize', ()=>{ measure(); layout(); });
+measure();
+
+/* ---------------- sound: tiny synthesized parlour ---------------- */
+let AC = null, muted = false;
+function audio(){ if(!AC){ try{ AC = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} }
+  if(AC && AC.state==='suspended') AC.resume(); return AC; }
+function tone(f, t0, dur, type, gain, slide){
+  if(muted || !audio()) return;
+  const o = AC.createOscillator(), g = AC.createGain(), now = AC.currentTime + t0;
+  o.type = type; o.frequency.setValueAtTime(f, now);
+  if(slide) o.frequency.exponentialRampToValueAtTime(slide, now + dur);
+  g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(gain, now + .012);
+  g.gain.exponentialRampToValueAtTime(.0001, now + dur);
+  o.connect(g).connect(AC.destination); o.start(now); o.stop(now + dur + .05);
+}
+function noiseBurst(t0, dur, gain, freq){
+  if(muted || !audio()) return;
+  const n = Math.floor(AC.sampleRate * dur), buf = AC.createBuffer(1, n, AC.sampleRate);
+  const d = buf.getChannelData(0); for(let i=0;i<n;i++) d[i] = (Math.random()*2-1) * (1 - i/n);
+  const src = AC.createBufferSource(); src.buffer = buf;
+  const f = AC.createBiquadFilter(); f.type='bandpass'; f.frequency.value = freq; f.Q.value = .8;
+  const g = AC.createGain(); g.gain.value = gain;
+  src.connect(f).connect(g).connect(AC.destination); src.start(AC.currentTime + t0);
+}
+const sfx = {
+  deal(){ noiseBurst(0,.09,.16,2600); },
+  play(){ noiseBurst(0,.12,.22,1800); tone(320,0,.09,'triangle',.05,210); },
+  flip(){ noiseBurst(0,.1,.14,3200); },
+  win(){ [523,659,784].forEach((f,i)=>tone(f,i*.09,.34,'triangle',.09)); },
+  lose(){ [392,330,262].forEach((f,i)=>tone(f,i*.11,.36,'triangle',.08)); },
+  trump(){ tone(880,0,.25,'sine',.08); tone(1175,.08,.3,'sine',.07); },
+  slam(){ [523,659,784,1047,1319].forEach((f,i)=>tone(f,i*.1,.5,'triangle',.1)); },
+  shuffle(){ for(let i=0;i<5;i++) noiseBurst(i*.07,.08,.13,2200+Math.random()*900); },
+};
+/* ---------------- card art: little SVG paintings ---------------- */
+function suitSVG(suit, size){
+  const c = suit.color, s = suit.soft;
+  const paths = {
+    ember: `<path d="M50 4 C62 26 84 38 84 62 A34 34 0 1 1 16 62 C16 44 30 34 38 20 C40 32 46 38 52 42 C48 28 48 16 50 4 Z" fill="${c}"/><path d="M50 44 C58 56 66 62 66 74 A16 16 0 1 1 34 74 C34 62 44 54 50 44 Z" fill="#f4a259"/>`,
+    tide: `<path d="M6 38 C22 20 38 20 50 38 C62 56 78 56 94 38 L94 56 C78 74 62 74 50 56 C38 38 22 38 6 56 Z" fill="${c}"/><path d="M6 66 C22 48 38 48 50 66 C62 84 78 84 94 66 L94 82 C78 98 62 98 50 82 C38 66 22 66 6 82 Z" fill="${s}" opacity=".85"/><circle cx="74" cy="18" r="9" fill="${s}"/>`,
+    thorn: `<path d="M50 96 C50 62 50 34 50 8" stroke="${c}" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M50 58 C30 58 16 44 14 24 C34 26 48 38 50 58 Z" fill="${c}"/><path d="M50 44 C70 44 84 30 86 10 C66 12 52 24 50 44 Z" fill="${s}"/><path d="M50 76 C34 76 24 66 22 52 C38 54 48 62 50 76 Z" fill="${s}" opacity=".8"/>`,
+    star: `<path d="M50 4 L61 38 L97 38 L68 59 L79 94 L50 72 L21 94 L32 59 L3 38 L39 38 Z" fill="${c}"/><circle cx="50" cy="50" r="10" fill="${s}"/>`,
+  };
+  return `<svg width="${size}" height="${size}" viewBox="0 0 100 100">${paths[suit.id]}</svg>`;
+}
+function faceSVG(card, size){
+  const suit = SUITS[card.suit], c = suit.color, s = suit.soft;
+  const robe = { J:'#3f6d8e', Q:'#7b2d5e', K:'#5a3418', A:'#8a6425' }[card.rank];
+  const crown = card.rank==='A'
+    ? `<circle cx="50" cy="34" r="17" fill="${s}" stroke="${c}" stroke-width="3"/>`
+    : `<path d="M28 30 L36 12 L50 26 L64 12 L72 30 L70 38 L30 38 Z" fill="#e9c46a" stroke="#8a6425" stroke-width="2.5"/>`;
+  const jewel = card.rank==='Q' ? '<circle cx="50" cy="20" r="5" fill="#c23b6e"/>' :
+                card.rank==='K' ? '<circle cx="50" cy="20" r="5" fill="#1d5f8a"/>' : '';
+  return `<svg width="${size}" height="${size*1.18}" viewBox="0 0 100 118">
+    <ellipse cx="50" cy="112" rx="34" ry="5" fill="rgba(90,52,24,.25)"/>
+    <path d="M22 112 C26 76 36 62 50 62 C64 62 74 76 78 112 Z" fill="${robe}"/>
+    <path d="M38 112 C42 84 46 72 50 66 C54 72 58 84 62 112 Z" fill="${s}" opacity=".85"/>
+    <circle cx="50" cy="48" r="16" fill="#f2cf9f"/>
+    <path d="M34 46 C34 30 66 30 66 46 C66 38 58 34 50 34 C42 34 34 38 34 46 Z" fill="#4a2c14"/>
+    ${crown}${jewel}
+    <circle cx="44" cy="49" r="2.2" fill="#2c1804"/><circle cx="56" cy="49" r="2.2" fill="#2c1804"/>
+    <path d="M44 57 Q50 61 56 57" stroke="#8a4a2a" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+    <g transform="translate(35,76) scale(.3)">${suitSVG(suit,100).replace(/<\/?svg[^>]*>/g,'')}</g>
+  </svg>`;
+}
+function foolSVG(size){
+  return `<svg width="${size}" height="${size*1.18}" viewBox="0 0 100 118">
+    <ellipse cx="50" cy="112" rx="34" ry="5" fill="rgba(90,52,24,.25)"/>
+    <path d="M24 112 C28 78 38 64 50 64 C62 64 72 78 76 112 Z" fill="#7b2d5e"/>
+    <path d="M50 64 L50 112 L76 112 C72 78 62 64 50 64 Z" fill="#1d5f8a"/>
+    <circle cx="50" cy="50" r="16" fill="#f7e3c0"/>
+    <path d="M32 40 C22 30 16 18 20 6 C30 12 38 22 40 34 Z" fill="#c23b22"/>
+    <path d="M50 34 C48 20 50 8 58 0 C62 12 60 26 56 36 Z" fill="#e9c46a"/>
+    <path d="M68 40 C78 30 84 18 80 6 C70 12 62 22 60 34 Z" fill="#2e7d46"/>
+    <circle cx="19" cy="8" r="5" fill="#e9c46a"/><circle cx="59" cy="3" r="5" fill="#c23b22"/><circle cx="81" cy="8" r="5" fill="#e9c46a"/>
+    <circle cx="44" cy="51" r="2.4" fill="#2c1804"/><circle cx="56" cy="51" r="2.4" fill="#2c1804"/>
+    <path d="M40 58 Q50 68 60 58" stroke="#a03a2a" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <circle cx="50" cy="86" r="6" fill="#e9c46a"/><circle cx="38" cy="98" r="5" fill="#e9c46a"/><circle cx="62" cy="98" r="5" fill="#e9c46a"/>
+  </svg>`;
+}
+function pipLayout(rank){
+  const P = {
+    '2':[[50,16],[50,84]], '3':[[50,14],[50,50],[50,86]],
+    '4':[[28,16],[72,16],[28,84],[72,84]],
+    '5':[[28,15],[72,15],[50,50],[28,85],[72,85]],
+    '6':[[28,14],[72,14],[28,50],[72,50],[28,86],[72,86]],
+    '7':[[28,13],[72,13],[50,31],[28,50],[72,50],[28,87],[72,87]],
+    '8':[[28,12],[72,12],[28,37],[72,37],[28,63],[72,63],[28,88],[72,88]],
+    '9':[[28,11],[72,11],[28,34],[72,34],[50,50],[28,66],[72,66],[28,89],[72,89]],
+    '10':[[28,10],[72,10],[50,24],[28,38],[72,38],[28,62],[72,62],[50,76],[28,90],[72,90]],
+  };
+  return P[rank] || [];
+}
+function cardFaceHTML(card){
+  if(card.fool){
+    return `<div class="corner tl" style="color:#7b2d5e"><span class="r">★</span><span class="s">?</span></div>
+      <div class="art">${foolSVG(74)}</div><div class="name">The Fool · wild</div><div class="pts">8 pts</div>`;
+  }
+  const suit = SUITS[card.suit];
+  const corner = `<div class="corner tl" style="color:${suit.color}"><span class="r">${card.rank}</span><span class="s">${suit.glyph}</span></div>
+    <div class="corner br" style="color:${suit.color}"><span class="r">${card.rank}</span><span class="s">${suit.glyph}</span></div>`;
+  let art;
+  if(FACE_NAME[card.rank]) art = faceSVG(card, 76);
+  else {
+    const pips = pipLayout(card.rank).map(([x,y]) =>
+      `<g transform="translate(${x-11},${y-11}) scale(.22)">${suitSVG(suit,100).replace(/<\/?svg[^>]*>/g,'')}</g>`).join('');
+    art = `<svg width="78" height="96" viewBox="0 0 100 100">${pips}</svg>`;
+  }
+  const label = FACE_NAME[card.rank] ? `${FACE_NAME[card.rank]} of ${suit.name}` : `${card.rank} of ${suit.name}`;
+  const pts = POINTS[card.rank] ? `<div class="pts">${POINTS[card.rank]} pts</div>` : '';
+  return `${corner}<div class="art">${art}</div><div class="name">${label}</div>${pts}`;
+}
+
+/* ---------------- game state ---------------- */
+let deck = [], handYou = [], handVesper = [], trumpSuit = 0, round = 1;
+let scoreYou = 0, scoreVesper = 0, tricksYou = 0, tricksVesper = 0;
+let leader = 'you', trick = { you:null, vesper:null }, phase = 'title';
+let cursor = 0, busy = false, capturedYou = [], capturedVesper = [];
+let uid = 0;
+const els = new Map(); // card uid -> element
+
+function makeDeck(){
+  const d = [];
+  for(let s=0;s<4;s++) for(const r of RANKS)
+    d.push({ uid:uid++, suit:s, rank:r, value:RANKS.indexOf(r)+2, points:POINTS[r] });
+  d.push({ uid:uid++, fool:true, suit:-1, rank:'Fool', value:99, points:8 });
+  for(let i=d.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [d[i],d[j]]=[d[j],d[i]]; }
+  return d;
+}
+function strength(card, ledSuit){
+  if(card.fool) return 1000;
+  if(card.suit === trumpSuit) return 500 + card.value;
+  if(card.suit === ledSuit) return 100 + card.value;
+  return card.value;
+}
+function legalCards(hand, ledCard){
+  if(!ledCard || ledCard.fool) return hand.slice();
+  const follow = hand.filter(c => c.suit === ledCard.suit);
+  return follow.length ? follow : hand.slice();
+}
+function banner(msg){ $('banner').textContent = msg; }
+function hud(){
+  $('scoreYou').textContent = scoreYou; $('scoreVesper').textContent = scoreVesper;
+  $('tricksYou').textContent = 'tricks ' + tricksYou;
+  $('tricksVesper').textContent = 'tricks ' + tricksVesper;
+  const t = SUITS[trumpSuit];
+  $('trumpName').innerHTML = `<span style="color:${t.soft}">${t.glyph} ${t.name}</span>`;
+  $('roundInfo').textContent = `round ${round} · first to ${TARGET}`;
+  $('plateYou').classList.toggle('turn', phase==='play' && !busy);
+  $('plateVesper').classList.toggle('turn', phase==='play' && busy);
+}
+
+/* ---------------- rendering / layout ---------------- */
+function cardEl(card, faceDown){
+  let el = els.get(card.uid);
+  if(!el){
+    el = document.createElement('div');
+    el.dataset.uid = card.uid;
+    cardsEl.appendChild(el);
+    els.set(card.uid, el);
+  }
+  el.className = 'card' + (faceDown ? ' back' : (FACE_NAME[card.rank]||card.fool ? ' face' : ''));
+  if(!faceDown && card.suit === trumpSuit) el.classList.add('trumpCard');
+  el.innerHTML = faceDown ? '<div class="seal">✦</div>' : cardFaceHTML(card);
+  return el;
+}
+function place(el, x, y, rot, z, scale){
+  el.style.left = (x - 52) + 'px'; el.style.top = (y - 74) + 'px';
+  el.style.transform = `rotate(${rot}deg) scale(${scale||1})`;
+  el.style.zIndex = z;
+}
+function fan(hand, cx, cy, spread, arc, faceDown, playableSet){
+  const n = hand.length;
+  hand.forEach((card, i) => {
+    const t = n === 1 ? 0 : (i/(n-1) - .5);
+    const el = cardEl(card, faceDown);
+    const x = cx + t * spread * Math.max(n-1,1);
+    const y = cy + Math.abs(t) * arc;
+    place(el, x, y, t * 16, 10 + i);
+    el.classList.remove('playable','dim','picked','winnerGlow');
+    if(playableSet){
+      if(playableSet.includes(card)) el.classList.add('playable');
+      else el.classList.add('dim');
+      if(playableSet[cursor] === card) el.classList.add('picked');
+    }
+    el.onclick = playableSet && playableSet.includes(card) ? () => playCard(card) : null;
+  });
+}
+function layout(){
+  if(phase === 'title' || phase === 'end') return;
+  const cx = W/2;
+  const legal = phase==='play' && !busy ? legalCards(handYou, trick.vesper) : null;
+  fan(handVesper, cx, 168, 62, 26, true, null);
+  fan(handYou, cx, H - 106, 84, 20, false, legal);
+  if(trick.vesper) place(cardEl(trick.vesper,false), cx - 86, H/2 - 6, -7, 22, 1.12);
+  if(trick.you) place(cardEl(trick.you,false), cx + 86, H/2 + 16, 6, 23, 1.12);
+  // deck + trump indicator at table left
+  let deckEl = $('deckPile');
+  if(deck.length){
+    if(!deckEl){ deckEl = document.createElement('div'); deckEl.id='deckPile'; cardsEl.appendChild(deckEl); }
+    deckEl.className = 'card back'; deckEl.innerHTML = '<div class="seal">✦</div>';
+    place(deckEl, cx - 330, H/2 + 6, -4, 8, .92);
+    let dc = $('deckCount');
+    if(!dc){ dc = document.createElement('div'); dc.id='deckCount'; cardsEl.appendChild(dc); }
+    dc.textContent = deck.length + ' in deck';
+    dc.style.left = (cx - 330 - 38) + 'px'; dc.style.top = (H/2 + 84) + 'px';
+  } else if(deckEl){ deckEl.remove(); const dc=$('deckCount'); if(dc) dc.remove(); }
+  hud();
+}
+function clearTable(){
+  cardsEl.innerHTML = ''; els.clear();
+}
+
+/* ---------------- particles ---------------- */
+const fx = $('fx').getContext('2d'); let sparks = [];
+function burst(x, y, colors, n){
+  for(let i=0;i<(n||26);i++){
+    const a = Math.random()*Math.PI*2, v = 1 + Math.random()*3.4;
+    sparks.push({ x, y, vx:Math.cos(a)*v, vy:Math.sin(a)*v - 1.2, life:1,
+      r:1.6+Math.random()*2.6, c:colors[i%colors.length] });
+  }
+}
+(function tickFx(){
+  fx.clearRect(0,0,W,H);
+  sparks = sparks.filter(p => p.life > 0);
+  for(const p of sparks){
+    p.x += p.vx; p.y += p.vy; p.vy += .045; p.life -= .016;
+    fx.globalAlpha = Math.max(p.life,0); fx.fillStyle = p.c;
+    fx.beginPath(); fx.arc(p.x,p.y,p.r,0,7); fx.fill();
+  }
+  fx.globalAlpha = 1;
+  requestAnimationFrame(tickFx);
+})();
+
+/* ---------------- flow ---------------- */
+const wait = ms => new Promise(r => setTimeout(r, ms));
+async function startMatch(){
+  scoreYou = 0; scoreVesper = 0; round = 1; leader = 'you';
+  $('titleScreen').classList.add('hidden'); $('endScreen').classList.add('hidden'); chromeVisible(true);
+  await startRound();
+}
+async function startRound(){
+  clearTable();
+  deck = makeDeck(); handYou = []; handVesper = [];
+  tricksYou = 0; tricksVesper = 0; capturedYou = []; capturedVesper = [];
+  trick = { you:null, vesper:null }; phase = 'deal'; busy = true;
+  trumpSuit = Math.floor(Math.random()*4);
+  banner(`Round ${round} — trump is ${SUITS[trumpSuit].name}. Dealing…`);
+  sfx.shuffle(); hud(); layout();
+  for(let i=0;i<HAND_SIZE;i++){
+    handYou.push(deck.pop()); sfx.deal(); layout(); await wait(150);
+    handVesper.push(deck.pop()); sfx.deal(); layout(); await wait(150);
+  }
+  sortHand(handYou); layout(); sfx.trump();
+  banner(leader==='you' ? 'You lead the first trick — pick a card.' : 'Madame Vesper leads…');
+  phase = 'play'; busy = false; cursor = 0; layout();
+  if(leader === 'vesper') vesperTurn();
+}
+function sortHand(hand){
+  hand.sort((a,b) => (a.fool?9:a.suit) - (b.fool?9:b.suit) || b.value - a.value);
+}
+async function playCard(card){
+  if(phase!=='play' || busy) return;
+  const legal = legalCards(handYou, trick.vesper);
+  if(!legal.includes(card)) return;
+  busy = true;
+  handYou = handYou.filter(c => c !== card);
+  trick.you = card; sfx.play(); layout(); hud();
+  await wait(420);
+  if(trick.vesper){ await resolveTrick(); }
+  else { banner('Madame Vesper considers…'); await wait(650); await vesperPlay(); await resolveTrick(); }
+}
+async function vesperTurn(){
+  busy = true; layout(); hud();
+  banner('Madame Vesper leads…');
+  await wait(800);
+  await vesperPlay();
+  busy = false; cursor = 0;
+  banner('Your answer — follow suit if you can.');
+  layout(); hud();
+}
+function vesperChoose(){
+  const legal = legalCards(handVesper, trick.you);
+  const byStrength = legal.slice().sort((a,b) =>
+    strength(a, trick.you ? trick.you.suit : a.suit) - strength(b, trick.you ? trick.you.suit : b.suit));
+  if(trick.you){
+    const target = strength(trick.you, trick.you.suit);
+    const winners = byStrength.filter(c => strength(c, trick.you.suit) > target);
+    const trickPoints = trick.you.points;
+    if(winners.length && (trickPoints >= 2 || Math.random() < .75)){
+      // cheapest winning card, but never waste the Fool on a cheap trick
+      const cheap = winners.find(c => !c.fool) || winners[0];
+      if(!(cheap.fool && trickPoints < 5)) return cheap;
+    }
+    // duck: shed the least valuable legal card, keep trump and the Fool
+    const shed = legal.slice().sort((a,b) =>
+      (a.fool?99:a.points*10 + (a.suit===trumpSuit?40:0) + a.value) -
+      (b.fool?99:b.points*10 + (b.suit===trumpSuit?40:0) + b.value));
+    return shed[0];
+  }
+  // leading: open with a strong non-trump card, sometimes probe low
+  const nonTrump = legal.filter(c => !c.fool && c.suit !== trumpSuit);
+  const pool = nonTrump.length ? nonTrump : legal.filter(c => !c.fool);
+  pool.sort((a,b) => b.value - a.value);
+  return Math.random() < .3 ? pool[pool.length-1] : pool[0];
+}
+async function vesperPlay(){
+  const card = vesperChoose();
+  handVesper = handVesper.filter(c => c !== card);
+  trick.vesper = card; sfx.flip(); layout();
+  await wait(380);
+}
+async function resolveTrick(){
+  const ledSuit = leader==='you' ? trick.you.suit : trick.vesper.suit;
+  const youWin = strength(trick.you, ledSuit) > strength(trick.vesper, ledSuit);
+  const pts = trick.you.points + trick.vesper.points;
+  const winEl = cardEl(youWin ? trick.you : trick.vesper, false);
+  winEl.classList.add('winnerGlow');
+  if(youWin){
+    tricksYou++; capturedYou.push(trick.you, trick.vesper);
+    banner(`Your trick${pts?` — ${pts} points captured`:''}.`);
+    sfx.win(); burst(W/2+86, H/2, ['#ffd97a','#7ee2b8','#fff3d6'], 30);
+  } else {
+    tricksVesper++; capturedVesper.push(trick.you, trick.vesper);
+    banner(`Vesper takes it${pts?` — ${pts} points to her`:''}.`);
+    sfx.lose(); burst(W/2-86, H/2, ['#c99a4a','#7b2d5e','#e8d5a8'], 18);
+  }
+  leader = youWin ? 'you' : 'vesper';
+  hud(); await wait(1150);
+  trick = { you:null, vesper:null };
+  // both draw back up while the deck lasts
+  let drew = false;
+  if(deck.length && handYou.length < HAND_SIZE){ handYou.push(deck.pop()); drew = true; }
+  if(deck.length && handVesper.length < HAND_SIZE){ handVesper.push(deck.pop()); drew = true; }
+  if(drew){ sortHand(handYou); sfx.deal(); }
+  if(!handYou.length && !handVesper.length){ await endRound(); return; }
+  busy = false; cursor = 0; layout(); hud();
+  if(leader === 'vesper') vesperTurn();
+  else banner('You lead — pick a card.');
+}
+async function endRound(){
+  phase = 'roundEnd'; busy = true;
+  const youPts = capturedYou.reduce((s,c)=>s+c.points,0);
+  const vesPts = capturedVesper.reduce((s,c)=>s+c.points,0);
+  let note = '';
+  scoreYou += youPts; scoreVesper += vesPts;
+  if(tricksVesper === 0 && tricksYou > 0){ scoreYou += SLAM_BONUS; note = ` Grand slam — every trick yours, +${SLAM_BONUS}!`; sfx.slam(); }
+  if(tricksYou === 0 && tricksVesper > 0){ scoreVesper += SLAM_BONUS; note = ` Vesper sweeps the round, +${SLAM_BONUS} to her.`; sfx.lose(); }
+  banner(`Round ${round}: you captured ${youPts}, Vesper ${vesPts}.${note}`);
+  layout(); hud();
+  await wait(2400);
+  if(scoreYou >= TARGET || scoreVesper >= TARGET){ endMatch(); return; }
+  round++; leader = leader === 'you' ? 'vesper' : 'you';
+  await startRound();
+}
+function endMatch(){
+  phase = 'end'; busy = false;
+  const won = scoreYou > scoreVesper;
+  $('endTitle').textContent = won ? 'The house is yours' : 'Madame Vesper keeps the house';
+  $('endTag').textContent = won
+    ? 'She inclines her head. “Again tomorrow, darling — bring a sharper hand.”'
+    : 'She gathers the cards with a smile. “The velvet remembers, darling. So do I.”';
+  $('endStats').innerHTML =
+    `Final score — <b>You ${scoreYou}</b> · <b>Madame Vesper ${scoreVesper}</b> over ${round} round${round>1?'s':''}.` +
+    (won ? ' The candlelight, the table and the last trick all belong to you tonight.'
+         : ' Shuffle up and take the table back — trump favours the bold.');
+  const fan = $('endFan'); fan.innerHTML = '';
+  const show = won ? [ {suit:3,rank:'A'}, {fool:true}, {suit:0,rank:'K'}, {suit:1,rank:'Q'}, {suit:2,rank:'J'} ]
+                   : [ {suit:1,rank:'K'}, {suit:0,rank:'Q'}, {fool:true}, {suit:2,rank:'A'}, {suit:3,rank:'J'} ];
+  show.forEach((c,i)=>{
+    const d = document.createElement('div');
+    d.className = 'card face';
+    d.style.transform = `rotate(${(i-2)*9}deg) translateY(${Math.abs(i-2)*10}px)`;
+    d.innerHTML = cardFaceHTML(Object.assign({uid:-1,value:14,points:0}, c));
+    fan.appendChild(d);
+  });
+  $('endScreen').classList.remove('hidden'); chromeVisible(false);
+  if(won){ sfx.slam(); burst(W/2, H/3, ['#ffd97a','#7ee2b8','#f4a259','#fff3d6'], 90); }
+  else sfx.lose();
+}
+
+/* ---------------- input ---------------- */
+addEventListener('keydown', e => {
+  if(e.key === 'm' || e.key === 'M'){ muted = !muted; banner(muted ? 'Sound off.' : 'Sound on.'); return; }
+  if(phase === 'title' && (e.key === 'Enter' || e.key === ' ')){ audio(); startMatch(); return; }
+  if(phase === 'end' && e.key === 'Enter'){ audio(); startMatch(); return; }
+  if(phase !== 'play' || busy) return;
+  const legal = legalCards(handYou, trick.vesper);
+  if(e.key === 'ArrowLeft' || e.key === 'a'){ cursor = (cursor + legal.length - 1) % legal.length; layout(); }
+  if(e.key === 'ArrowRight' || e.key === 'd'){ cursor = (cursor + 1) % legal.length; layout(); }
+  if(e.key === 'Enter' || e.key === ' '){ audio(); playCard(legal[cursor]); }
+});
+$('startBtn').onclick = () => { audio(); startMatch(); };
+$('againBtn').onclick = () => { audio(); startMatch(); };
+
+/* ---------------- title fan + screenshot scenes ---------------- */
+(function titleFan(){
+  const fan = $('titleFan');
+  const show = [ {suit:0,rank:'A'}, {suit:1,rank:'Q'}, {fool:true}, {suit:2,rank:'K'}, {suit:3,rank:'J'} ];
+  show.forEach((c,i)=>{
+    const d = document.createElement('div');
+    d.className = 'card face';
+    d.style.transform = `rotate(${(i-2)*9}deg) translateY(${Math.abs(i-2)*10}px)`;
+    d.innerHTML = cardFaceHTML(Object.assign({uid:-1,value:14,points:0}, c));
+    fan.appendChild(d);
+  });
+})();
+function C(suit, rank){ return { uid:uid++, suit, rank, value:RANKS.indexOf(rank)+2, points:POINTS[rank] }; }
+function shotScene(kind){
+  $('titleScreen').classList.add('hidden');
+  if(kind === 'title'){ $('titleScreen').classList.remove('hidden'); phase='title'; chromeVisible(false); return; }
+  if(kind === 'win' || kind === 'loss'){
+    round = 4; scoreYou = kind==='win' ? 168 : 121; scoreVesper = kind==='win' ? 139 : 164;
+    endMatch(); return;
+  }
+  // cover: a rich mid-trick table, trump Star, Vesper has led the Queen of Ember
+  phase = 'play'; busy = false; round = 3; trumpSuit = 3;
+  scoreYou = 86; scoreVesper = 79; tricksYou = 3; tricksVesper = 2; leader = 'vesper';
+  deck = makeDeck().slice(0, 23);
+  handVesper = [C(0,'9'),C(1,'K'),C(2,'7'),C(3,'5'),C(1,'A'),C(2,'Q')];
+  handYou = [C(0,'A'),C(0,'6'),C(3,'K'),C(1,'10'),C(2,'J'),{uid:uid++,fool:true,suit:-1,rank:'Fool',value:99,points:8}];
+  trick = { you:null, vesper:C(0,'Q') };
+  banner('Vesper leads the Queen of Ember — follow suit, trump, or play the Fool.');
+  cursor = 0; layout();
+  burst(W/2-86, H/2-40, ['#ffd97a','#f4a259','#fff3d6'], 22);
+}
+function chromeVisible(v){
+  for(const id of ['hud','banner','help']) $(id).style.display = v ? '' : 'none';
+}
+const shot = new URLSearchParams(location.search).get('shot');
+if(shot) shotScene(shot); else { phase='title'; chromeVisible(false); hud(); }
+
+</script>
+</body>
+</html>
